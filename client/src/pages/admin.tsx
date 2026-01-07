@@ -1932,7 +1932,7 @@ export default function AdminPage() {
         </div>
 
         <Tabs defaultValue="statistics" className="w-full">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-9' : 'grid-cols-8'} gap-2 mb-8`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-10' : 'grid-cols-9'} gap-2 mb-8`}>
             <TabsTrigger value="statistics" className="flex items-center gap-1 px-2" data-testid="tab-statistics">
               <BarChart3 className="w-4 h-4" />
               <span className="hidden sm:inline">Statistics</span>
@@ -1949,6 +1949,10 @@ export default function AdminPage() {
             <TabsTrigger value="products" className="flex items-center gap-1 px-2" data-testid="tab-products">
               <Package className="w-4 h-4" />
               <span className="hidden sm:inline">Products</span>
+            </TabsTrigger>
+            <TabsTrigger value="promos" className="flex items-center gap-1 px-2" data-testid="tab-promos">
+              <Ticket className="w-4 h-4" />
+              <span className="hidden sm:inline">Promos</span>
             </TabsTrigger>
             <TabsTrigger value="published" className="flex items-center gap-1 px-2" data-testid="tab-published">
               <Check className="w-4 h-4" />
@@ -2384,6 +2388,11 @@ export default function AdminPage() {
               ))}
             </div>
           )}
+          </TabsContent>
+
+          {/* Promo Codes Tab */}
+          <TabsContent value="promos">
+            <PromoCodesSection toast={toast} queryClient={queryClient} />
           </TabsContent>
 
           {/* Published Reviews Tab */}
