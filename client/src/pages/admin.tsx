@@ -17,7 +17,7 @@ import { Star, Check, X, Trash2, LogOut, Mail, Copy, Plus, Edit2, Package, BarCh
 import { useTheme, Theme } from "@/contexts/theme-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import type { Review, MerchSignup, Product, InsertProduct, Booking, DailyQuest, InsertDailyQuest, User, PromoCode } from "@shared/schema";
+import type { Review, MerchSignup, Product, InsertProduct, Booking, DailyQuest, InsertDailyQuest, User, PromoCode, OnlineLessonBooking } from "@shared/schema";
 import AdminLogin from "@/components/admin-login";
 
 const APP_VERSION = "2.1.0"; // Updated: URL-based product images for Render.com
@@ -1534,6 +1534,12 @@ export default function AdminPage() {
     enabled: isAuthenticated,
   });
 
+  const { data: onlineLessons = [], isLoading: lessonsLoading } = useQuery<OnlineLessonBooking[]>({
+    queryKey: ["/api/online-lessons"],
+    retry: 1,
+    enabled: isAuthenticated,
+  });
+
   // Fetch visitor statistics
   const { data: visitStats, isLoading: statsLoading } = useQuery<{
     totalVisits: number;
@@ -1573,8 +1579,9 @@ export default function AdminPage() {
     enabled: isAuthenticated && isAdmin,
   });
 
-  // Calculate unread bookings count
-  const unreadBookingsCount = bookings.filter(booking => !booking.isRead).length;
+  // Calculate unread bookings count (including online lessons)
+  const unreadBookingsCount = bookings.filter(booking => !booking.isRead).length + 
+    onlineLessons.filter(lesson => !lesson.isRead).length;
 
   // Handle query errors
   useEffect(() => {
@@ -2595,7 +2602,7 @@ export default function AdminPage() {
           <TabsContent value="bookings">
             <div className="flex justify-center items-center gap-4 mb-8">
               <h2 className="text-3xl font-bold text-center" data-testid="bookings-title">
-                📅 Booking Requests
+                📅 All Bookings
               </h2>
               {unreadBookingsCount > 0 && (
                 <span className="bg-rewd-red text-white px-3 py-1 rounded-full text-sm font-bold animate-pulse" data-testid="unread-bookings-badge">
@@ -2603,6 +2610,121 @@ export default function AdminPage() {
                 </span>
               )}
             </div>
+
+            {/* Online Lessons Section */}
+            <div className="mb-10">
+              <h3 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                🎓 Online Lessons
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({onlineLessons.length} booking{onlineLessons.length !== 1 ? 's' : ''})
+                </span>
+              </h3>
+              
+              {lessonsLoading ? (
+                <Card>
+                  <CardContent className="p-6 text-center text-muted-foreground">
+                    Loading online lesson bookings...
+                  </CardContent>
+                </Card>
+              ) : onlineLessons.length === 0 ? (
+                <Card>
+                  <CardContent className="p-6 text-center text-muted-foreground">
+                    No online lesson bookings yet.
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="space-y-4">
+                  {onlineLessons.map((lesson: OnlineLessonBooking) => (
+                    <Card 
+                      key={lesson.id} 
+                      className={`shadow-lg ${!lesson.isRead ? 'border-2 border-rewd-red bg-red-50/30' : ''}`}
+                      data-testid={`lesson-${lesson.id}`}
+                    >
+                      <CardHeader className="pb-4">
+                        <div className="flex justify-between items-center">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-lg" data-testid={`lesson-name-${lesson.id}`}>
+                              {lesson.name}
+                            </h3>
+                            <Badge variant="secondary" className="bg-blue-100 text-blue-800">Online Lesson</Badge>
+                            {!lesson.isRead && (
+                              <span className="bg-rewd-red text-white text-xs px-2 py-1 rounded-full font-bold">
+                                NEW
+                              </span>
+                            )}
+                          </div>
+                          <span 
+                            className={`px-3 py-1 rounded-full text-sm font-medium ${
+                              lesson.status === 'confirmed' 
+                                ? 'bg-green-100 text-green-800' 
+                                : lesson.status === 'cancelled'
+                                ? 'bg-red-100 text-red-800'
+                                : lesson.status === 'completed'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-yellow-100 text-yellow-800'
+                            }`}
+                          >
+                            {lesson.status.charAt(0).toUpperCase() + lesson.status.slice(1)}
+                          </span>
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                          <div>
+                            <p className="text-sm text-muted-foreground font-medium">Contact</p>
+                            <p className="font-medium">{lesson.email}</p>
+                            {lesson.phone && <p className="text-sm text-muted-foreground">{lesson.phone}</p>}
+                          </div>
+                          <div>
+                            <p className="text-sm text-muted-foreground font-medium">Preferred Date</p>
+                            <p className="font-medium">{new Date(lesson.preferredDate).toLocaleDateString()} at {new Date(lesson.preferredDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-muted-foreground font-medium">Price</p>
+                            <div className="flex items-center gap-2">
+                              {lesson.discountApplied > 0 ? (
+                                <>
+                                  <span className="line-through text-muted-foreground">€{lesson.originalPrice}</span>
+                                  <span className="font-bold text-green-600">€{lesson.finalPrice}</span>
+                                  <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded">
+                                    {lesson.discountApplied}% off
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="font-bold">€{lesson.finalPrice}</span>
+                              )}
+                            </div>
+                            {lesson.promoCode && (
+                              <p className="text-xs text-muted-foreground">Code: {lesson.promoCode}</p>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {lesson.message && (
+                          <div className="mb-4">
+                            <p className="text-sm text-muted-foreground font-medium">Message</p>
+                            <p className="text-foreground">"{lesson.message}"</p>
+                          </div>
+                        )}
+                        
+                        <div className="flex justify-between items-center text-sm text-muted-foreground">
+                          <span>Submitted: {formatDate(lesson.createdAt)}</span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Event Bookings Section */}
+            <div>
+              <h3 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                🎤 Event Bookings
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({bookings.length} booking{bookings.length !== 1 ? 's' : ''})
+                </span>
+              </h3>
           
           {bookingsLoading ? (
             <Card data-testid="bookings-loading">
@@ -2613,17 +2735,11 @@ export default function AdminPage() {
           ) : !Array.isArray(bookings) || bookings.length === 0 ? (
             <Card data-testid="no-bookings">
               <CardContent className="p-6 text-center text-muted-foreground">
-                No booking requests yet.
+                No event booking requests yet.
               </CardContent>
             </Card>
           ) : (
             <>
-              <div className="mb-6 text-center">
-                <span className="bg-purple-600 text-white px-4 py-2 rounded-full font-bold" data-testid="bookings-count">
-                  {bookings.length} Booking Request{bookings.length !== 1 ? 's' : ''}
-                </span>
-              </div>
-              
               <div className="space-y-6">
                 {bookings.map((booking: Booking) => (
                   <Card 
@@ -2768,6 +2884,7 @@ export default function AdminPage() {
               </div>
             </>
           )}
+            </div>
           </TabsContent>
 
           {/* Chat Tab - Team Communication */}
