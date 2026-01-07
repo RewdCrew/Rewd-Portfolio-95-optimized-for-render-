@@ -422,6 +422,52 @@ export async function initializeDatabase() {
     `);
     console.log('Admin chat messages table created/verified');
 
+    // Create promo_codes table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS promo_codes (
+        id varchar(255) PRIMARY KEY DEFAULT gen_random_uuid(),
+        code text NOT NULL UNIQUE,
+        discount_percent integer NOT NULL,
+        max_uses integer,
+        current_uses integer DEFAULT 0 NOT NULL,
+        active boolean DEFAULT true NOT NULL,
+        expires_at timestamp,
+        created_at timestamp DEFAULT now() NOT NULL
+      )
+    `);
+    console.log('Promo codes table created/verified');
+
+    // Create online_lesson_bookings table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS online_lesson_bookings (
+        id varchar(255) PRIMARY KEY DEFAULT gen_random_uuid(),
+        name text NOT NULL,
+        email text NOT NULL,
+        phone text,
+        preferred_date timestamp NOT NULL,
+        message text,
+        promo_code text,
+        original_price text NOT NULL,
+        final_price text NOT NULL,
+        discount_applied integer DEFAULT 0 NOT NULL,
+        status text NOT NULL DEFAULT 'pending',
+        is_read boolean DEFAULT false NOT NULL,
+        created_at timestamp DEFAULT now() NOT NULL
+      )
+    `);
+    console.log('Online lesson bookings table created/verified');
+
+    // Seed default promo code if table is empty
+    const existingCodes = await db.execute(sql`SELECT COUNT(*) as count FROM promo_codes`);
+    const codeCount = Number((existingCodes as any).rows?.[0]?.count || (existingCodes as any)[0]?.count || 0);
+    if (codeCount === 0) {
+      await db.execute(sql`
+        INSERT INTO promo_codes (code, discount_percent, active)
+        VALUES ('CBD26', 25, true)
+      `);
+      console.log('Default promo code CBD26 seeded');
+    }
+
     // Sample data removed - using real video data only
     console.log('Video table ready for real data');
     
