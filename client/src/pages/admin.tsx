@@ -13,11 +13,11 @@ import { insertProductSchema, insertDailyQuestSchema } from "@shared/schema";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Star, Check, X, Trash2, LogOut, Mail, Copy, Plus, Edit2, Package, BarChart3, Globe, Users, Eye, ShoppingCart, Swords, Bell, MessageCircle, Send, Moon, Sun, Zap, Sunset, Waves, TreePine, Sparkles } from "lucide-react";
+import { Star, Check, X, Trash2, LogOut, Mail, Copy, Plus, Edit2, Package, BarChart3, Globe, Users, Eye, ShoppingCart, Swords, Bell, MessageCircle, Send, Moon, Sun, Zap, Sunset, Waves, TreePine, Sparkles, Ticket } from "lucide-react";
 import { useTheme, Theme } from "@/contexts/theme-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import type { Review, MerchSignup, Product, InsertProduct, Booking, DailyQuest, InsertDailyQuest, User } from "@shared/schema";
+import type { Review, MerchSignup, Product, InsertProduct, Booking, DailyQuest, InsertDailyQuest, User, PromoCode } from "@shared/schema";
 import AdminLogin from "@/components/admin-login";
 
 const APP_VERSION = "2.1.0"; // Updated: URL-based product images for Render.com
@@ -674,6 +674,248 @@ function DailyQuestsSection({ dailyQuests, isLoading, queryClient, toast, curren
               </p>
             </CardContent>
           </Card>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Promo Codes Section Component
+function PromoCodesSection({ toast, queryClient }: { toast: any; queryClient: any }) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingCode, setEditingCode] = useState<PromoCode | null>(null);
+  const [formData, setFormData] = useState({
+    code: '',
+    discountPercent: '',
+    maxUses: '',
+    active: true,
+    expiresAt: '',
+  });
+
+  const { data: promoCodes = [], isLoading } = useQuery<PromoCode[]>({
+    queryKey: ["/api/promo-codes"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return await apiRequest("POST", "/api/promo-codes", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/promo-codes"] });
+      toast({ title: "Promo code created!" });
+      resetForm();
+      setIsDialogOpen(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      return await apiRequest("PATCH", `/api/promo-codes/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/promo-codes"] });
+      toast({ title: "Promo code updated!" });
+      resetForm();
+      setIsDialogOpen(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/promo-codes/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/promo-codes"] });
+      toast({ title: "Promo code deleted!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resetForm = () => {
+    setFormData({
+      code: '',
+      discountPercent: '',
+      maxUses: '',
+      active: true,
+      expiresAt: '',
+    });
+    setEditingCode(null);
+  };
+
+  const openEditDialog = (code: PromoCode) => {
+    setEditingCode(code);
+    setFormData({
+      code: code.code,
+      discountPercent: String(code.discountPercent),
+      maxUses: code.maxUses ? String(code.maxUses) : '',
+      active: code.active,
+      expiresAt: code.expiresAt ? new Date(code.expiresAt).toISOString().split('T')[0] : '',
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const data = {
+      code: formData.code,
+      discountPercent: Number(formData.discountPercent),
+      maxUses: formData.maxUses ? Number(formData.maxUses) : null,
+      active: formData.active,
+      expiresAt: formData.expiresAt || null,
+    };
+
+    if (editingCode) {
+      updateMutation.mutate({ id: editingCode.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold flex items-center gap-2">
+          <Ticket className="w-6 h-6 text-rewd-red" />
+          Promo Codes
+        </h2>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if (!open) resetForm(); }}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-add-promo">
+              <Plus className="w-4 h-4 mr-2" /> Add Promo Code
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingCode ? 'Edit Promo Code' : 'Add New Promo Code'}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="code">Code</Label>
+                <Input
+                  id="code"
+                  value={formData.code}
+                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                  placeholder="e.g., SAVE20"
+                  required
+                  data-testid="input-promo-code"
+                />
+              </div>
+              <div>
+                <Label htmlFor="discountPercent">Discount Percent</Label>
+                <Input
+                  id="discountPercent"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={formData.discountPercent}
+                  onChange={(e) => setFormData({ ...formData, discountPercent: e.target.value })}
+                  placeholder="e.g., 25"
+                  required
+                  data-testid="input-discount-percent"
+                />
+              </div>
+              <div>
+                <Label htmlFor="maxUses">Max Uses (leave empty for unlimited)</Label>
+                <Input
+                  id="maxUses"
+                  type="number"
+                  min="1"
+                  value={formData.maxUses}
+                  onChange={(e) => setFormData({ ...formData, maxUses: e.target.value })}
+                  placeholder="e.g., 100"
+                  data-testid="input-max-uses"
+                />
+              </div>
+              <div>
+                <Label htmlFor="expiresAt">Expiration Date (optional)</Label>
+                <Input
+                  id="expiresAt"
+                  type="date"
+                  value={formData.expiresAt}
+                  onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
+                  data-testid="input-expires-at"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="active"
+                  checked={formData.active}
+                  onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
+                  className="w-4 h-4"
+                  data-testid="checkbox-active"
+                />
+                <Label htmlFor="active">Active</Label>
+              </div>
+              <Button type="submit" className="w-full" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-promo">
+                {editingCode ? 'Update' : 'Create'} Promo Code
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {isLoading ? (
+        <Card>
+          <CardContent className="p-6 text-center text-muted-foreground">
+            Loading promo codes...
+          </CardContent>
+        </Card>
+      ) : promoCodes.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-center text-muted-foreground">
+            No promo codes yet. Create one to get started!
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4">
+          {promoCodes.map((code) => (
+            <Card key={code.id} className={`${!code.active ? 'opacity-60' : ''}`} data-testid={`promo-card-${code.id}`}>
+              <CardContent className="p-4 flex items-center justify-between">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-mono text-lg font-bold" data-testid={`promo-code-${code.id}`}>{code.code}</span>
+                    <Badge variant={code.active ? "default" : "secondary"}>
+                      {code.active ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </div>
+                  <div className="text-sm text-muted-foreground space-x-4">
+                    <span className="text-green-600 font-semibold">{code.discountPercent}% off</span>
+                    <span>Uses: {code.currentUses}{code.maxUses ? `/${code.maxUses}` : ' (unlimited)'}</span>
+                    {code.expiresAt && (
+                      <span>Expires: {new Date(code.expiresAt).toLocaleDateString()}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => openEditDialog(code)} data-testid={`button-edit-promo-${code.id}`}>
+                    <Edit2 className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      if (confirm('Are you sure you want to delete this promo code?')) {
+                        deleteMutation.mutate(code.id);
+                      }
+                    }}
+                    disabled={deleteMutation.isPending}
+                    data-testid={`button-delete-promo-${code.id}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
     </div>
