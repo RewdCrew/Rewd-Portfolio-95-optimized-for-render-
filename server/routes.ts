@@ -936,6 +936,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ============ PROMO CODES ============
   
+  // Get all promo codes (admin)
+  app.get("/api/promo-codes", async (req, res) => {
+    try {
+      const codes = await db.query.promoCodes.findMany({
+        orderBy: (codes, { desc }) => [desc(codes.createdAt)],
+      });
+      res.json(codes);
+    } catch (error) {
+      console.error('Error fetching promo codes:', error);
+      res.status(500).json({ message: "Failed to fetch promo codes" });
+    }
+  });
+
+  // Create a promo code (admin)
+  app.post("/api/promo-codes", async (req, res) => {
+    try {
+      const { code, discountPercent, maxUses, active, expiresAt } = req.body;
+      
+      if (!code || discountPercent === undefined) {
+        return res.status(400).json({ message: "Code and discount percent are required" });
+      }
+      
+      const newCode = await db.insert(promoCodes).values({
+        code: code.toUpperCase(),
+        discountPercent: Number(discountPercent),
+        maxUses: maxUses ? Number(maxUses) : null,
+        active: active !== false,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      }).returning();
+      
+      res.status(201).json(newCode[0]);
+    } catch (error: any) {
+      console.error('Error creating promo code:', error);
+      if (error.code === '23505') {
+        res.status(400).json({ message: "A promo code with this name already exists" });
+      } else {
+        res.status(500).json({ message: "Failed to create promo code" });
+      }
+    }
+  });
+
+  // Update a promo code (admin)
+  app.patch("/api/promo-codes/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { code, discountPercent, maxUses, active, expiresAt } = req.body;
+      
+      const updateData: any = {};
+      if (code !== undefined) updateData.code = code.toUpperCase();
+      if (discountPercent !== undefined) updateData.discountPercent = Number(discountPercent);
+      if (maxUses !== undefined) updateData.maxUses = maxUses ? Number(maxUses) : null;
+      if (active !== undefined) updateData.active = active;
+      if (expiresAt !== undefined) updateData.expiresAt = expiresAt ? new Date(expiresAt) : null;
+      
+      const updated = await db.update(promoCodes)
+        .set(updateData)
+        .where(eq(promoCodes.id, id))
+        .returning();
+      
+      if (updated.length === 0) {
+        return res.status(404).json({ message: "Promo code not found" });
+      }
+      
+      res.json(updated[0]);
+    } catch (error: any) {
+      console.error('Error updating promo code:', error);
+      if (error.code === '23505') {
+        res.status(400).json({ message: "A promo code with this name already exists" });
+      } else {
+        res.status(500).json({ message: "Failed to update promo code" });
+      }
+    }
+  });
+
+  // Delete a promo code (admin)
+  app.delete("/api/promo-codes/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await db.delete(promoCodes).where(eq(promoCodes.id, id)).returning();
+      
+      if (deleted.length === 0) {
+        return res.status(404).json({ message: "Promo code not found" });
+      }
+      
+      res.json({ message: "Promo code deleted successfully" });
+    } catch (error) {
+      console.error('Error deleting promo code:', error);
+      res.status(500).json({ message: "Failed to delete promo code" });
+    }
+  });
+
   // Validate a promo code
   app.post("/api/promo-codes/validate", async (req, res) => {
     try {
